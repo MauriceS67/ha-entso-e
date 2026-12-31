@@ -1,11 +1,10 @@
+# Modified by MauriceS67: shared timeout budget and authentication errors.
 from __future__ import annotations
 
 import asyncio
 import logging
 from datetime import timedelta
 
-import aiohttp
-import async_timeout
 import homeassistant.helpers.config_validation as cv
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -14,7 +13,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt
 from jinja2 import pass_context
 
-from .api_client import EntsoeClient
+from .api_client import API_TOTAL_BUDGET, EntsoeAuthError, EntsoeClient
 from .const import AREA_INFO, CALCULATION_MODE, DEFAULT_MODIFYER, ENERGY_SCALES
 from .utils import get_interval_minutes, bucket_time
 
@@ -160,14 +159,14 @@ class EntsoeCoordinator(DataUpdateCoordinator):
     # ENTSO: new prices using an async job
     async def fetch_prices(self, start_date, end_date):
         try:
-            async with async_timeout.timeout(10):
+            async with asyncio.timeout(API_TOTAL_BUDGET):
                 client = EntsoeClient(api_key=self.api_key, period=self.period)
                 return await client.query_day_ahead_prices(
                     country_code=self.area, start=start_date, end=end_date
                 )
 
         except Exception as exc:
-            if isinstance(exc, aiohttp.ClientResponseError) and exc.status == 401:
+            if isinstance(exc, EntsoeAuthError):
                 raise UpdateFailed("Unauthorized: Please check your API-key.") from exc
             if self.data is not None and len(self.data) > 0:
                 newest_timestamp = max(self.data.keys())
