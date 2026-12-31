@@ -1,3 +1,23 @@
+# ENTSO-e voor Home Assistant · MauriceS67
+
+Validatieversie van [JaccoR/hass-entso-e](https://github.com/JaccoR/hass-entso-e), Apache-2.0.
+De fork wijzigt manifest.json (beheerder, links en versie), api_client.py en coordinator.py.
+Gebaseerd op [#340 van cedricroijakkers](https://github.com/JaccoR/hass-entso-e/pull/340)
+en [#345 van wujianyu-type](https://github.com/JaccoR/hass-entso-e/pull/345), inclusief diens tests.
+De originele documentatie hieronder hoort bij de oorspronkelijke auteur.
+
+## Validatie 0.8.0b1
+
+- 60 seconden per aanvraag, 10 voor verbinden, maximaal 150 voor de hele ophaalactie.
+- Na een timeout gaat de aanvraag direct naar de andere host. Bij tijdelijke verbindingsfouten volgt één nieuwe poging per host.
+- Geen aanvraagparameters in de debugmelding. Controleer ook foutmeldingen met een fictieve sleutel.
+- Controleer de laatste A03-uurprijs tegen vier kwartieren, ook op dagen met zomer- en wintertijd.
+- Test eerst op een aparte HA-installatie. Maak een back-up en vergelijk de oude en nieuwe entity-ID’s, eenheden en prijzen.
+- Het domein blijft entsoe. Gebruik één bron tegelijk. Controleer voor een release dat entsoe.zip de manifest.json direct in de hoofdmap bevat.
+- Bij problemen herstel je de vorige integratieversie en herstart je Core. Verwijder de configuratie-entry niet.
+
+---
+
 # Home Assistant ENTSO-e Transparency Platform Energy Prices [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.com/donate/?hosted_button_id=J6LK5FLATEUNC)
 Custom component for Home Assistant to fetch energy prices of all European countries from the ENTSO-e Transparency Platform (https://transparency.entsoe.eu/).
 Day ahead energy prices are added as a sensor and can be used in automations to switch equipment. A 24 Hour forecast of the energy prices is in the sensors attributes and can be shown in a graph:
@@ -135,5 +155,4 @@ series:
 
 #### Updates
 
-The integration is in an early state and receives a lot of updates. If you already setup this integration and encounter an error after updating, please try redoing the above installation steps. 
-
+The integration is in an early state and receives a lot of updates. If you already setup this integration and encounter an error after updating, please try redoing the above installation steps.
