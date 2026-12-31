@@ -33,13 +33,18 @@ async def async_setup(hass, config):
                 for key in ["current_price", "next_hour_price"]:
                     uid = f"entsoe.NextEnergy_{key}"
                     entity = registry.async_get_entity_id("sensor", DOMAIN, uid)
-                    assert entity, uid
+                    expected = "current" if key == "current_price" else "next_hour"
+                    assert entity == f"sensor.nextenergy_{expected}_electricity_market_price", entity
                     state = hass.states.get(entity)
                     assert state and state.state not in ("unknown", "unavailable"), str(state)
                     assert abs(float(state.state) - 0.125) < 1e-6, str(state)
                     assert state.attributes["unit_of_measurement"] == "€/kWh", str(state)
                     ids.append(entity)
                     report.append(f"{entity} = {state.state} €/kWh")
+                registered = er.async_entries_for_config_entry(registry, entry.entry_id)
+                assert len(registered) == 9, len(registered)
+                assert all(item.entity_id.startswith("sensor.") for item in registered)
+                report.append("Verified all nine sensor domains")
                 return ids
 
             with patch.object(EntsoeClient, "_base_request", document):

@@ -25,6 +25,8 @@ for attempt in $(seq 1 90); do
     cp "$work/runtime/result.txt" "$results/sensors.log"
     cat "$results/sensors.log"
     grep -qx PASS "$results/sensors.log"
+    docker logs "$container" > "$results/runtime.log" 2>&1
+    if grep -E "ERROR .*custom_components.entsoe|entsoe.*wrong domain" "$results/runtime.log"; then exit 1; fi
     exit 0
   fi
   if ! docker inspect -f '{{.State.Running}}' "$container" | grep -qx true; then break; fi

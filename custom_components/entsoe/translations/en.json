@@ -2,23 +2,25 @@
   "config": {
     "step": {
       "user": {
-        "description": "Please add the ENTSO-e Transparency Platform API key and area",
+        "description": "Enter your ENTSO-E Transparency Platform API key and choose a bidding zone.",
         "data": {
           "api_key": "Your API Key",
-          "area": "Area*",
+          "area": "Bidding zone",
           "advanced_options": "I want to set VAT, template and calculation method (next step)",
-          "modifyer": "Price Modifyer Template (Optional)",
+          "modifyer": "Price modifier template (optional)",
           "currency": "Currency of the modified price (Optional)",
           "energy_scale": "Energy scale (Optional)",
-          "name": "Name (Optional)"
+          "name": "Name (Optional)",
+          "period": "Price interval"
         }
       },
       "extra": {
         "data": {
           "VAT_value": "VAT tariff (example: for 21% VAT enter 0.21)",
-          "modifyer": "Price Modifyer Template (Optional)",
+          "modifyer": "Price modifier template (optional)",
           "currency": "Currency of the modified price (Optional)",
-          "energy_scale": "Energy scale (Optional)"
+          "energy_scale": "Energy scale (Optional)",
+          "calculation_mode": "Calculation method"
         }
       }
     },
@@ -31,15 +33,17 @@
   "options": {
     "step": {
       "init": {
-        "description": "Please add the ENTSO-e Transparency Platform API key and area",
+        "description": "Enter your ENTSO-E Transparency Platform API key and choose a bidding zone.",
         "data": {
           "api_key": "Your API Key",
-          "area": "Area*",
-          "modifyer": "Price Modifyer Template (Optional)",
+          "area": "Bidding zone",
+          "modifyer": "Price modifier template (optional)",
           "currency": "Currency of the modified price (Optional)",
           "energy_scale": "Energy scale (Optional)",
           "VAT_value": "VAT tariff (example: for 21% VAT enter 0.21)",
-          "name": "Name (Optional)"
+          "name": "Name (Optional)",
+          "period": "Price interval",
+          "calculation_mode": "Calculation method"
         }
       }
     },
@@ -52,7 +56,7 @@
   "services": {
     "get_energy_prices": {
       "name": "Get energy prices",
-      "description": "Request prices for a specified range from entso-e",
+      "description": "Retrieve ENTSO-E prices for a date range.",
       "fields": {
         "config_entry": {
           "name": "Config Entry",

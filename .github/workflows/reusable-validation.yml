@@ -1,4 +1,4 @@
-name: Herbruikbare HA-validatie voor ENTSO-e
+name: Reusable Home Assistant validation for ENTSO-e
 
 on:
   workflow_call:
@@ -42,9 +42,9 @@ jobs:
       - uses: actions/download-artifact@v6
         with:
           name: entsoe-validation
-      - name: Controleer configuratie, sensoren, storing en herladen
+      - name: Check configuration, sensors, outage handling and reload
         run: bash tests/ha-config/run.sh
-      - name: Bewaar testresultaten
+      - name: Save validation results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

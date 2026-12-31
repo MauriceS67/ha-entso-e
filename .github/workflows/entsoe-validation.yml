@@ -1,4 +1,4 @@
-name: ENTSO-e – centrale HA-validatie
+name: ENTSO-e – Home Assistant validation
 
 on:
   pull_request:

@@ -1,3 +1,4 @@
+# Modified by MauriceS67 to retain object IDs in the sensor domain.
 """ENTSO-e current electricity and gas price information service."""
 
 from __future__ import annotations
@@ -173,12 +174,12 @@ class EntsoeSensor(CoordinatorEntity, RestoreSensor):
 
         if name not in (None, ""):
             # The Id used for addressing the entity in the ui, recorder history etc.
-            self.entity_id = f"{DOMAIN}.{slugify(name)}_{slugify(description.name)}"
+            self.entity_id = f"sensor.{slugify(name)}_{slugify(description.name)}"
             # unique id in .storage file for ui configuration.
             self._attr_unique_id = f"entsoe.{name}_{description.key}"
             self._attr_name = f"{description.name} ({name})"
         else:
-            self.entity_id = f"{DOMAIN}.{slugify(description.name)}"
+            self.entity_id = f"sensor.{slugify(description.name)}"
             self._attr_unique_id = f"entsoe.{description.key}"
             self._attr_name = f"{description.name}"
 
