@@ -1,0 +1,53 @@
+name: Reusable Home Assistant validation for ENTSO-e
+
+on:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install aiohttp pytz
+      - run: python -m compileall -q custom_components/entsoe
+      - run: python custom_components/entsoe/test/check_fork.py
+      - name: Build validation archive
+        working-directory: custom_components/entsoe
+        run: |
+          zip -qr ../../entsoe.zip . -x '*/__pycache__/*' '__pycache__/*' '*.pyc' 'test/*'
+          unzip -p ../../entsoe.zip manifest.json | python -m json.tool
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: entsoe-validation
+          path: entsoe.zip
+  home-assistant:
+    needs: checks
+    name: Home Assistant Core 2026.12.2
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      HA_IMAGE: ghcr.io/home-assistant/home-assistant:2026.12.2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/ha-config
+      - uses: actions/download-artifact@v6
+        with:
+          name: entsoe-validation
+      - name: Check configuration, sensors, outage handling and reload
+        run: bash tests/ha-config/run.sh
+      - name: Save validation results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ha-validation
+          path: validation-results/ha
+          retention-days: 7

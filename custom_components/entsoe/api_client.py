@@ -1,3 +1,4 @@
+# Modified by MauriceS67: request handling and A03 blocks (upstream PRs 340 and 345).
 from __future__ import annotations
 
 import enum
@@ -21,8 +22,19 @@ _LOGGER = logging.getLogger(__name__)
 API_URLS = ["https://web-api.tp.entsoe.eu/api", "https://external-api.tp.entsoe.eu/api"]
 DATETIMEFORMAT = "%Y%m%d%H00"
 
+API_TIMEOUT_TOTAL = 60
+API_TIMEOUT_CONNECT = 10
+API_RETRIES = 2
+API_RETRY_BACKOFF = 2
+API_TOTAL_BUDGET = API_TIMEOUT_TOTAL * len(API_URLS) + 30
+
+
 class EntsoeException(Exception):
     pass
+
+class EntsoeAuthError(EntsoeException):
+    pass
+
 
 class EntsoeClient:
 
@@ -41,27 +53,32 @@ class EntsoeClient:
             "periodStart": start.strftime(DATETIMEFORMAT),
             "periodEnd": end.strftime(DATETIMEFORMAT),
         }
-        params.update(base_params)
-
-        timeout = aiohttp.ClientTimeout(total=10, connect=5)
-        last_error = None
-        for url in API_URLS:
-            _LOGGER.debug(f"Performing request to {url} with params {params}")
-            async with aiohttp.ClientSession() as session:
-                try:
-                    async with aiohttp.ClientSession(timeout=timeout) as session:
-                      response = await session.get(url=url, params=params, raise_for_status=True)
-                      return await response.text()
-                except aiohttp.ClientResponseError as e:
-                    if e.status == 401:
-                        raise  # Don't retry on auth failures
-                    _LOGGER.info(e)
-                    continue
-                except ClientError as e:
-                    _LOGGER.info(e)
-                    continue
-
-        raise EntsoeException(f"All ENTSO-e API endpoints failed: {last_error}")
+        params = {**params, **base_params}
+        timeout = aiohttp.ClientTimeout(total=API_TIMEOUT_TOTAL, connect=API_TIMEOUT_CONNECT)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            for url in API_URLS:
+                for attempt in range(API_RETRIES):
+                    _LOGGER.debug("Request to %s, attempt %d", url, attempt + 1)
+                    try:
+                        async with session.get(url, params=params, raise_for_status=True,
+                                               allow_redirects=False) as response:
+                            if 300 <= response.status < 400:
+                                break
+                            return await response.text()
+                    except asyncio.TimeoutError:
+                        _LOGGER.info("Timeout on %s", url)
+                        break
+                    except aiohttp.ClientResponseError as exc:
+                        if exc.status in (401, 403):
+                            raise EntsoeAuthError("ENTSO-e access denied") from None
+                        if 400 <= exc.status < 500 and exc.status != 408:
+                            raise EntsoeException(f"ENTSO-e HTTP {exc.status}") from None
+                        _LOGGER.info("HTTP %d on %s", exc.status, url)
+                    except ClientError as exc:
+                        _LOGGER.info("%s on %s", type(exc).__name__, url)
+                    if attempt + 1 < API_RETRIES:
+                        await asyncio.sleep(API_RETRY_BACKOFF)
+        raise EntsoeException("All ENTSO-e API endpoints failed")
 
     def _remove_namespace(self, tree):
         """Remove namespaces in the passed XML tree for easier tag searching."""
@@ -93,15 +110,8 @@ class EntsoeClient:
         }
         response_text = await self._base_request(params=params, start=start, end=end)
 
-        try:
-            series = self.parse_price_document(response_text)
-            return dict(sorted(series.items()))
-
-        except Exception as exc:
-            _LOGGER.debug(
-                f"Failed to parse response content error: {exc} content:{response_text[:500]}"
-            )
-            raise exc
+        series = self.parse_price_document(response_text)
+        return dict(sorted(series.items()))
 
     # lets process the received document
     def parse_price_document(self, document: str) -> dict:
@@ -156,7 +166,9 @@ class EntsoeClient:
 
                 # Parse the resolution, we only support the 'PTxM' format
                 interval = get_interval_minutes(resolution)
-                data = self.process_points(period, start_time, interval)
+                # In A03 curves the final block lasts until the period ends.
+                block_end = end_time if timeseries.findtext("curveType") == "A03" else None
+                data = self.process_points(period, start_time, interval, block_end)
                 if resolution != self.configuration_period:
                     _LOGGER.debug(
                         f"Got {interval} minutes interval prices, but period is configured on {self.configuration_period} minutes. Averaging data into intervals of {self.configuration_period} minutes."
@@ -172,7 +184,8 @@ class EntsoeClient:
 
     # processing hourly prices info -> thats easy
     def process_points(
-            self, period: ET.Element, start_time: datetime, interval: int
+            self, period: ET.Element, start_time: datetime, interval: int,
+            block_end: datetime | None = None,
     ) -> dict:
         _LOGGER.debug(f"Processing prices based on interval {interval} minutes")
         # Extract (position, price) pairs
@@ -185,7 +198,11 @@ class EntsoeClient:
 
         data = {}
         last_price = None
-        for pos in range(points[0][0], points[-1][0] + 1):
+        last_position = points[-1][0]
+        if block_end is not None:
+            intervals = (block_end - start_time) // timedelta(minutes=interval)
+            last_position = max(last_position, intervals)
+        for pos in range(points[0][0], last_position + 1):
             if points and pos == points[0][0]:
                 last_price = points.pop(0)[1]
             data[start_time + timedelta(minutes=(pos - 1) * interval)] = last_price
